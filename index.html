@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MiniCrossword (Browser)</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: #121821;
+      --text: #e6edf3;
+      --muted: #9fb0c3;
+      --cell: #0f1721;
+      --cell-border: #223043;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial;
+      background: linear-gradient(180deg, #0b0f14, #0d1219); color: var(--text); padding: 24px; }
+    h1 { margin: 0 0 12px; font-weight: 700; letter-spacing: .2px; }
+    .app { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 360px 1fr; gap: 18px; }
+    .card { background:#121821; border:1px solid #1d2736; border-radius:14px; padding:16px; box-shadow:0 10px 30px rgba(0,0,0,.25); }
+    label { display:block; font-size:12px; color:#9fb0c3; margin-bottom:6px; }
+    input[type="number"], input[type="text"] { width:100%; background:#0f1520; color:var(--text); border:1px solid #223043; border-radius:10px; padding:10px 12px; font-size:14px; }
+    input[type="file"] { width:100%; color:#9fb0c3; font-size:13px; }
+    .row { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+    .muted { color:#9fb0c3; font-size:12px; }
+    .btns { display:flex; gap:10px; margin-top:12px; flex-wrap:wrap; }
+    button { appearance:none; border:1px solid #28456d; background:linear-gradient(180deg, #1b2a41, #142237); color:#fff; padding:10px 14px; border-radius:12px; font-weight:600; cursor:pointer; }
+    button.secondary { background:transparent; border-color:#334a6a; color:#9fb0c3; }
+    button:disabled { opacity:.6; cursor:not-allowed; }
+    .pill { padding:4px 8px; border-radius:999px; font-size:12px; }
+    .ok { background: rgba(46,204,113,.15); color:#a6f3c6; border:1px solid rgba(46,204,113,.35); }
+    .bad { background: rgba(255,107,107,.15); color:#ffb6b6; border:1px solid rgba(255,107,107,.35); }
+    .status { display:flex; align-items:center; gap:8px; margin-top:6px; }
+    .grid-wrap { overflow:auto; padding:8px; }
+    table.grid { border-collapse:collapse; margin-top:8px; }
+    table.grid td { width:38px; height:38px; text-align:center; vertical-align:middle; border:1px solid var(--cell-border); background:var(--cell); font-weight:700; font-size:16px; letter-spacing:1px; text-transform:uppercase; border-radius:6px; }
+    table.grid td.black { background:#0b0d10; border-color:#202a39; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    pre { background:#0f1520; padding:12px; border-radius:10px; border:1px solid #1d2736; color:#cfe2ff; overflow:auto; }
+    .cb { display:flex; gap:8px; align-items:center; margin-top:8px; font-size:13px; color:#9fb0c3; }
+    .chip { display:inline-block; padding:4px 8px; border-radius:999px; border:1px solid #2a3a52; background:#0e1622; color:#b7c6da; font-size:12px; }
+    .footer { text-align:center; color:#7e8ea3; font-size:12px; margin-top:20px; }
+    .kbd { background:#0c111a; border:1px solid #253246; border-radius:6px; padding:2px 6px; font-size:12px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <h2>SCANWORD</h2>
+      <div class="muted" style="margin-bottom:10px;">Заполни сетку словами из словаря. Все <b>горизонтали</b> и <b>вертикали</b> (длиной ≥2) — валидные слова.</div>
+
+      <div class="row">
+        <div>
+          <label>Ширина (width)</label>
+          <input id="width" type="number" min="2" value="6" />
+        </div>
+        <div>
+          <label>Высота (height)</label>
+          <input id="height" type="number" min="2" value="6" />
+        </div>
+      </div>
+
+      <label style="margin-top:10px;">Чёрные клетки (r,c;...)</label>
+      <input id="black" type="text" placeholder="0,4;0,5;1,0;1,1;1,2;1,3;1,5;2,0;2,1;4,0;4,4;5,4" />
+
+      <label style="margin-top:10px;">Словарь (words.txt)</label>
+      <input id="dictFile" type="file" accept=".txt" />
+
+      <div class="cb">
+        <input id="noDup" type="checkbox" checked />
+        <label for="noDup">Избегать дубликатов слов</label>
+      </div>
+
+      <div class="btns">
+        <button id="solveBtn">Решить</button>
+        <button id="resetBtn" class="secondary">Сброс</button>
+        <button id="exampleBtn" class="secondary">Пример 6×6</button>
+        <button id="copyTxtBtn" class="secondary" disabled>Скопировать текст</button>
+      </div>
+
+      <div class="status" id="status"></div>
+      <div class="muted">Подсказка: просто открой <span class="kbd">index.html</span> двойным кликом — сервер не нужен.</div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div class="chip">Результат</div>
+        <div id="timing" class="muted"></div>
+      </div>
+      <div id="outText" class="mono" style="margin-top:8px;"></div>
+      <div class="grid-wrap" id="gridWrap"></div>
+      <pre id="gridPre" style="display:none;"></pre>
+    </div>
+  </div>
+
+  <div class="footer">
+    Тестовое задание для Лаборатории системных технологий | 
+    Backtracking + MRV + forward-checking • Работает локально в браузере
+  </div>
+
+  <script defer src="./app.js"></script>
+</body>
+</html>
